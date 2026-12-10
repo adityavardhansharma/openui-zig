@@ -9,6 +9,8 @@ pub const lexer = @import("lexer.zig");
 pub const ast = @import("ast.zig");
 pub const expr = @import("expr.zig");
 pub const builtins = @import("builtins.zig");
+pub const source = @import("source.zig");
+pub const statements = @import("statements.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
