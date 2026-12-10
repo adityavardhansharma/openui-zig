@@ -341,7 +341,8 @@ test "precedence and associativity" {
     try expectParse("(!!\"x\" && \"ok\")", "!!\"x\" && \"ok\"");
     try expectParse("((1 + 2) * 3)", "(1 + 2) * 3");
     try expectParse("(a ? b : (c ? d : e))", "a ? b : c ? d : e");
-    try expectParse("-(a.b)", "-a.b");
+    try expectParse("-a.b", "-a.b"); // the negation applies to `a.b`, member access binds tighter
+    try expectParse("(-a + b)", "-a + b");
 }
 
 test "calls, member access, and indexing" {
