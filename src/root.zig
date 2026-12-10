@@ -5,6 +5,7 @@
 //! UI dependency. Renderers, such as `openui-dvui`, draw the trees it produces.
 
 pub const ecma = @import("ecma.zig");
+pub const lexer = @import("lexer.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
