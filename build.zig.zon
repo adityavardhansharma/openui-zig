@@ -1,0 +1,14 @@
+.{
+    .name = .openui,
+    .fingerprint = 0x992549b7bf2b7805,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.17.0",
+    .dependencies = .{},
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        "LICENSE",
+        "README.md",
+    },
+}

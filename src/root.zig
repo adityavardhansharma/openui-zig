@@ -1,0 +1,11 @@
+//! OpenUI Lang for Zig.
+//!
+//! A conforming client for OpenUI Lang 1.0: the parser, the streaming parser, the
+//! evaluator, and the runtime (state, forms, actions, queries and mutations). It has no
+//! UI dependency. Renderers, such as `openui-dvui`, draw the trees it produces.
+
+pub const ecma = @import("ecma.zig");
+
+test {
+    @import("std").testing.refAllDecls(@This());
+}
