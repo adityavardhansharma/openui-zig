@@ -6,6 +6,9 @@
 
 pub const ecma = @import("ecma.zig");
 pub const lexer = @import("lexer.zig");
+pub const ast = @import("ast.zig");
+pub const expr = @import("expr.zig");
+pub const builtins = @import("builtins.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
