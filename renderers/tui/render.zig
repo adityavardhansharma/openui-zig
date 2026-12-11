@@ -1259,7 +1259,11 @@ fn cellText(f: *Frame, v: Value) []const u8 {
             const buf = f.a.alloc(u8, 32) catch break :blk "";
             break :blk ui.chart.formatCompact(buf, x);
         },
-        .element => |e| props.stringOr(e, "text", props.stringOr(e, "label", e.type_name)),
+        // A badge draws with a space on each side.
+        .element => |e| if (std.mem.eql(u8, e.type_name, "Badge"))
+            std.fmt.allocPrint(f.a, " {s} ", .{props.stringOr(e, "text", "")}) catch ""
+        else
+            props.stringOr(e, "text", props.stringOr(e, "label", e.type_name)),
         else => props.display(v, f.a),
     };
 }

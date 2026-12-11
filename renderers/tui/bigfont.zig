@@ -64,26 +64,40 @@ pub fn canRender(s: []const u8) bool {
     return digit;
 }
 
+/// Narrow punctuation sits against its neighbors: `1.28` reads as one number.
+fn tight(cp: u21) bool {
+    return cp == '.' or cp == ',' or cp == 0xB0;
+}
+
+/// The gap before a glyph that follows `prev`.
+fn gapBefore(prev: ?u21, cp: u21) usize {
+    const p = prev orelse return 0;
+    return if (tight(p) or tight(cp)) 0 else 1;
+}
+
 pub fn width(s: []const u8) usize {
     var w: usize = 0;
-    var n: usize = 0;
+    var prev: ?u21 = null;
     var i = (std.unicode.Utf8View.init(s) catch return 0).iterator();
     while (i.nextCodepoint()) |cp| {
         const g = find(cp) orelse continue;
-        w += glyphWidth(g);
-        n += 1;
+        w += glyphWidth(g) + gapBefore(prev, cp);
+        prev = cp;
     }
-    return w + n -| 1;
+    return w;
 }
 
 /// Draws `s` in the block font at (x, y); returns the height (3).
 pub fn draw(f: *render.Frame, x: i32, y: i32, s: []const u8, st: Style) i32 {
     var cx = x;
+    var prev: ?u21 = null;
     var i = (std.unicode.Utf8View.init(s) catch return 0).iterator();
     while (i.nextCodepoint()) |cp| {
         const g = find(cp) orelse continue;
+        cx += @intCast(gapBefore(prev, cp));
         for (g.rows, 0..) |row, ry| _ = render.text(f, cx, y + @as(i32, @intCast(ry)), row, cx + 8, st);
-        cx += @as(i32, @intCast(glyphWidth(g))) + 1;
+        cx += @intCast(glyphWidth(g));
+        prev = cp;
     }
     return 3;
 }
@@ -93,4 +107,5 @@ test "big font coverage" {
     try std.testing.expect(canRender("22°"));
     try std.testing.expect(!canRender("Hello"));
     try std.testing.expectEqual(@as(usize, 11), width("10%")); // three 3-wide glyphs and two gaps
+    try std.testing.expectEqual(@as(usize, 7), width("1.2")); // the dot hugs its digits
 }
