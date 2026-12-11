@@ -98,6 +98,15 @@ pub const Motion = struct {
         return 1 - (1 - t) * (1 - t) * (1 - t);
     }
 
+    /// Like `appear`, but the entrance starts `delay` seconds after the key first
+    /// appeared: items that arrive together (a row of cards) come in one after another.
+    pub fn appearAfter(m: *Motion, key: []const u8, duration: f64, delay: f64) f64 {
+        const e = m.entry(key, 0);
+        const t = std.math.clamp((m.now - e.born - delay) / duration, 0, 1);
+        if (t < 1) m.moving = true;
+        return 1 - (1 - t) * (1 - t) * (1 - t);
+    }
+
     /// True when something moved or appeared during the last frame. A host can stop
     /// redrawing (and idle) while it is false and nothing else changed.
     pub fn busy(m: *const Motion) bool {
