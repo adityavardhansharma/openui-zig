@@ -14,6 +14,7 @@ const ast = @import("ast.zig");
 const errors = @import("errors.zig");
 const eval = @import("eval.zig");
 const library = @import("library.zig");
+const message = @import("message.zig");
 const parser = @import("parser.zig");
 const store_mod = @import("store.zig");
 const value_mod = @import("value.zig");
@@ -173,9 +174,11 @@ pub const Runtime = struct {
     lib: *const Library,
     options: Options,
     stream: parser.StreamParser,
+    /// The response as received, possibly with message markers (prompt.md, section 7).
+    raw: std.ArrayList(u8) = .empty,
     result: parser.ParseResult = .{},
     /// The current response is still streaming.
-    streaming: bool = false,
+    streaming: bool = true,
     store: Store,
 
     queries: std.StringArrayHashMapUnmanaged(QueryEntry) = .empty,
@@ -225,6 +228,7 @@ pub const Runtime = struct {
         }
         rt.pending.deinit(rt.gpa);
         rt.stream.deinit();
+        rt.raw.deinit(rt.gpa);
         rt.store.deinit();
         rt.keys.deinit();
         rt.tree_arena.deinit();
@@ -233,10 +237,32 @@ pub const Runtime = struct {
 
     // ─── Streaming ──────────────────────────────────────────────────────────
 
-    /// Sets the response text so far. Pass `streaming = false` once it is complete.
-    /// Text that extends the previous text is parsed incrementally.
+    /// Sets the response so far: OpenUI Lang, prose with fenced programs, or a stored
+    /// message with marker lines. Pass `streaming = false` once it is complete (an `end`
+    /// marker also completes it). Text that extends the previous text is parsed
+    /// incrementally; replaced text is parsed afresh, keeping state and query results.
     pub fn update(rt: *Runtime, text: []const u8, streaming: bool) Allocator.Error!void {
-        try rt.afterParse(try rt.stream.set(text, !streaming), streaming);
+        if (text.ptr != rt.raw.items.ptr) {
+            rt.raw.clearRetainingCapacity();
+            try rt.raw.appendSlice(rt.gpa, text);
+        }
+        var scratch: std.heap.ArenaAllocator = .init(rt.gpa);
+        defer scratch.deinit();
+        const msg = try message.parse(scratch.allocator(), rt.raw.items, streaming);
+        const still = streaming and !msg.end;
+        try rt.afterParse(try rt.stream.set(msg.content, !still), still);
+    }
+
+    /// Appends a chunk of the streaming response.
+    pub fn push(rt: *Runtime, chunk: []const u8) Allocator.Error!void {
+        if (!rt.streaming) rt.raw.clearRetainingCapacity(); // a finished response: a new stream
+        try rt.raw.appendSlice(rt.gpa, chunk);
+        try rt.update(rt.raw.items, true);
+    }
+
+    /// Ends the stream: the pending tail is finalized and interactive features start.
+    pub fn finish(rt: *Runtime) Allocator.Error!void {
+        try rt.update(rt.raw.items, false);
     }
 
     fn afterParse(rt: *Runtime, result: parser.ParseResult, streaming: bool) Allocator.Error!void {
@@ -250,17 +276,6 @@ pub const Runtime = struct {
             try rt.registerMutations();
             try rt.syncQueries();
         }
-    }
-
-    /// Appends a chunk of the streaming response.
-    pub fn push(rt: *Runtime, chunk: []const u8) Allocator.Error!void {
-        if (rt.stream.ended) rt.stream.reset();
-        try rt.afterParse(try rt.stream.push(chunk, false), true);
-    }
-
-    /// Ends the stream: the pending tail is finalized and interactive features start.
-    pub fn finish(rt: *Runtime) Allocator.Error!void {
-        try rt.afterParse(try rt.stream.result(true), false);
     }
 
     /// Restores persisted state (`$name` keys and form fields) over the defaults.
