@@ -525,7 +525,7 @@ pub const StreamParser = struct {
     /// Recomputes `cleaned`. When the completed prefix is no longer a prefix (a fence
     /// opener arrived), the cache is discarded (section 4, rule 4).
     fn refreshCleaned(p: *StreamParser, scratch: Allocator) Allocator.Error!void {
-        const next = try source.preprocess(scratch, p.buf.items);
+        const next = try source.preprocess(scratch, completeUtf8(p.buf.items));
         if (!std.mem.startsWith(u8, next, p.cleaned.items[0..p.completed_end])) p.resetCompleted();
         p.cleaned.clearRetainingCapacity();
         try p.cleaned.appendSlice(p.gpa, next);
@@ -618,6 +618,23 @@ pub const StreamParser = struct {
     }
 };
 
+/// `text` without an incomplete UTF-8 sequence at its end. A network chunk may end in
+/// the middle of a character; its bytes wait for the next chunk instead of reaching the
+/// parser as garbage.
+pub fn completeUtf8(text: []const u8) []const u8 {
+    var i = text.len;
+    var back: usize = 0;
+    while (i > 0 and back < 4) {
+        i -= 1;
+        back += 1;
+        const b = text[i];
+        if (b & 0xC0 == 0x80) continue; // a continuation byte
+        const need = std.unicode.utf8ByteSequenceLength(b) catch return text;
+        return if (need > back) text[0..i] else text;
+    }
+    return text;
+}
+
 /// The `$name` ending the raw text, unless the same name already appears in full
 /// earlier in the pending statement.
 fn partialRef(raw: []const u8, pending: []const u8, pending_ids: []const []const u8) ?PartialRef {
@@ -664,6 +681,20 @@ test "a pending statement that needed closing never replaces a completed one" {
     try testing.expectEqualStrings("one", r.root.?.prop("children").?.array[0].element.prop("label").?.string);
     r = try p.push("o\")", true);
     try testing.expectEqualStrings("two", r.root.?.prop("children").?.array[0].element.prop("label").?.string);
+}
+
+test "a chunk that ends inside a UTF-8 character waits for the rest" {
+    try testing.expectEqualStrings("a", completeUtf8("a\xc3"));
+    try testing.expectEqualStrings("aé", completeUtf8("aé"));
+    try testing.expectEqualStrings("a", completeUtf8("a\xf0\x9f\x98"));
+    var lib = try Library.fromSpecJson(testing.allocator, library.test_spec);
+    defer lib.deinit();
+    var p: StreamParser = .init(testing.allocator, &lib);
+    defer p.deinit();
+    var r = try p.push("root = Stack([Button(\"caf\xc3", false);
+    try testing.expectEqualStrings("caf", r.root.?.prop("children").?.array[0].element.prop("label").?.string);
+    r = try p.push("\xa9\")])", true);
+    try testing.expectEqualStrings("café", r.root.?.prop("children").?.array[0].element.prop("label").?.string);
 }
 
 test "a growing $name at the end is not auto-declared" {
