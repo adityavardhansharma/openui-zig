@@ -339,10 +339,10 @@ pub fn buildResult(
                 defer ctx.reporter.statement_id = prev;
                 const materialized = try materialize.materializeValue(&ctx, s.expr);
                 const v = try stateDefault(a, lib, materialized, &declared);
-                for (declared.items) |*f| if (std.mem.eql(u8, f.key, s.id)) {
-                    f.value = v;
-                    break;
-                } else try declared.append(a, .{ .key = s.id, .value = v });
+                const existing = for (declared.items) |*f| {
+                    if (std.mem.eql(u8, f.key, s.id)) break f;
+                } else null;
+                if (existing) |f| f.value = v else try declared.append(a, .{ .key = s.id, .value = v });
             },
             .query, .mutation => {
                 const prev = ctx.reporter.statement_id;
