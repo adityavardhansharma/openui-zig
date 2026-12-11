@@ -147,4 +147,46 @@ pub fn build(b: *std.Build) void {
         }),
     });
     b.installArtifact(snapshot);
+
+    // The desktop surface (dvui on the Zig wio backend). Fetched only when needed.
+    if (b.lazyDependency("dvui", .{
+        .target = target,
+        .optimize = optimize,
+        .backend = .wio,
+        .freetype = false,
+        .@"tree-sitter" = false,
+        .@"tiny-file-dialogs" = false,
+    })) |dvui_dep| {
+        const openui_dvui = b.addModule("openui-dvui", .{
+            .root_source_file = b.path("renderers/dvui/root.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "openui", .module = openui },
+                .{ .name = "openui-ui", .module = openui_ui },
+                .{ .name = "dvui", .module = dvui_dep.module("dvui_wio") },
+            },
+        });
+        const desktop = b.addExecutable(.{
+            .name = "openui-desktop",
+            .root_module = b.createModule(.{
+                .root_source_file = b.path("examples/desktop.zig"),
+                .target = target,
+                .optimize = optimize,
+                .imports = &.{
+                    .{ .name = "openui", .module = openui },
+                    .{ .name = "openui-dvui", .module = openui_dvui },
+                    .{ .name = "intelligent-ui", .module = intelligent_ui },
+                    .{ .name = "dvui", .module = dvui_dep.module("dvui_wio") },
+                    .{ .name = "wio-backend", .module = dvui_dep.module("wio") },
+                },
+            }),
+        });
+        const install_desktop = b.addInstallArtifact(desktop, .{});
+        b.step("desktop", "Build the desktop app (openui-desktop)").dependOn(&install_desktop.step);
+        const run_desktop = b.addRunArtifact(desktop);
+        run_desktop.setCwd(b.path("."));
+        run_desktop.addArg(tui_args);
+        b.step("run-desktop", "Stream a program into the desktop window (-Dprogram=<file.oui>)").dependOn(&run_desktop.step);
+    }
 }
