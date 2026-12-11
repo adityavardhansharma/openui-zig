@@ -57,6 +57,12 @@ pub const Context = struct {
     value_override: ?Value = null,
     loop: ?*const Loop = null,
     on_error: ?ErrorSink = null,
+    /// Component nesting depth while evaluating; bounded by `max_depth`.
+    depth: u16 = 0,
+
+    /// Deeper nesting (only reachable through a self-referencing state default, such as
+    /// `$a = Card($a)`) stops with a runtime error instead of exhausting the stack.
+    pub const max_depth = 128;
 
     fn reportError(ctx: *const Context, comptime fmt: []const u8, args: anytype) Allocator.Error!void {
         const sink = ctx.on_error orelse return;
@@ -93,14 +99,14 @@ pub fn evaluate(ctx: *const Context, node: *const Node) Allocator.Error!Value {
         .ref => |name| return ctx.resolveRef(name),
         .runtime_ref => |r| return ctx.resolveRef(r.name),
         .arr => |els| {
-            const out = try a.alloc(Value, els.len);
+            const out = try Value.allocItems(Value, a, els.len);
             for (els, out) |e, *o| o.* = try evaluate(ctx, e);
             return .{ .array = out };
         },
         .obj => |entries| {
-            const out = try a.alloc(Field, entries.len);
+            const out = try Value.allocItems(Field, a, entries.len);
             for (entries, out) |e, *o| o.* = .{ .key = e.key, .value = try evaluate(ctx, e.value) };
-            return .{ .object = out };
+            return Value.objectFrom(a, out);
         },
         .comp => |c| return evaluateCall(ctx, c),
         .binary => |b| {
@@ -697,9 +703,22 @@ pub fn evaluateElement(ctx: *const Context, el: *Element, errs: ?*std.ArrayList(
 
 fn evaluateElementWith(ctx: *const Context, el: *Element, errs: ?*std.ArrayList(errors.Error)) Allocator.Error!*Element {
     if (!el.has_dynamic) return el;
+    if (ctx.depth >= Context.max_depth) {
+        if (errs) |list| try list.append(ctx.arena, .{
+            .source = .runtime,
+            .code = .runtime_error,
+            .component = el.type_name,
+            .statement_id = el.statement_id,
+            .message = "Components are nested too deeply; a value refers to itself",
+        });
+        const stopped = try ctx.arena.create(Element);
+        stopped.* = .{ .type_name = el.type_name, .props = &.{}, .statement_id = el.statement_id, .has_dynamic = false };
+        return stopped;
+    }
     const comp = ctx.lib.component(el.type_name);
     var sink: PropErrors = .{ .ctx = ctx, .list = errs, .element = el };
     var child = ctx.*;
+    child.depth += 1;
     if (errs != null) child.on_error = .{ .ptr = &sink, .report = PropErrors.report };
     const props = try ctx.arena.alloc(Field, el.props.len);
     for (el.props, props) |p, *out| {
@@ -830,4 +849,10 @@ test "actions evaluate to plans" {
     try expectJson(&lib, "{\"actions\":[{\"action\":\"ToAssistant\",\"args\":[\"Hi\"]}]}", "@ToAssistant(\"Hi\")");
     try expectJson(&lib, "{\"actions\":[{\"action\":\"Set\",\"args\":[\"$a\"]},{\"action\":\"OpenUrl\",\"args\":[\"x\"]}]}", "Action([@Set($a, 1), @OpenUrl(\"x\")])");
     try expectJson(&lib, "{\"actions\":[]}", "@Run(nothing)");
+}
+
+test "distinct empty arrays and objects are not loosely equal" {
+    var lib = try Library.fromSpecJson(testing.allocator, "{\"schema\":{}}");
+    defer lib.deinit();
+    try expectJson(&lib, "[false,true,false]", "[{} == {}, {} != {}, [] == []]");
 }

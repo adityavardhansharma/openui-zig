@@ -151,7 +151,7 @@ pub fn literalValue(arena: Allocator, node: *const Node) Allocator.Error!?Value 
         .obj => |entries| blk: {
             const out = try arena.alloc(Field, entries.len);
             for (entries, out) |e, *o| o.* = .{ .key = e.key, .value = (try literalValue(arena, e.value)) orelse break :blk null };
-            break :blk .{ .object = out };
+            break :blk try Value.objectFrom(arena, out);
         },
         else => null,
     };
@@ -359,7 +359,7 @@ pub fn materializeValue(ctx: *Ctx, node: *const Node) Allocator.Error!Value {
         .null, .ph => return .null,
         .arr => |els| {
             var items: std.ArrayList(Value) = .empty;
-            try items.ensureTotalCapacity(ctx.arena, els.len);
+            try items.ensureTotalCapacity(ctx.arena, @max(els.len, 1)); // its own address
             for (els) |e| {
                 if (e.* == .ph) continue;
                 const v = try materializeValue(ctx, e);
@@ -372,7 +372,7 @@ pub fn materializeValue(ctx: *Ctx, node: *const Node) Allocator.Error!Value {
         .obj => |entries| {
             const out = try ctx.arena.alloc(Field, entries.len);
             for (entries, out) |e, *o| o.* = .{ .key = e.key, .value = try materializeValue(ctx, e.value) };
-            return .{ .object = out };
+            return Value.objectFrom(ctx.arena, out);
         },
         .comp => |c| {
             if (c.is_fn and !ctx.isRuntimeCall(c.name)) {

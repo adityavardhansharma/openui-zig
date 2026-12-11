@@ -66,6 +66,23 @@ pub const Value = union(enum) {
     /// A runtime expression (state, operators, built-ins) evaluated at render time.
     expr: *const ast.Node,
 
+    /// Builds an object from fields in source order, as a JavaScript object literal does:
+    /// a repeated key keeps its first position and takes its last value.
+    pub fn objectFrom(arena: Allocator, fields: []const Field) Allocator.Error!Value {
+        var out: std.ArrayList(Field) = .empty;
+        // At least one slot, so even an empty object has its own address (identity).
+        try out.ensureTotalCapacity(arena, @max(fields.len, 1));
+        for (fields) |f| {
+            for (out.items) |*existing| {
+                if (std.mem.eql(u8, existing.key, f.key)) {
+                    existing.value = f.value;
+                    break;
+                }
+            } else out.appendAssumeCapacity(f);
+        }
+        return .{ .object = out.items };
+    }
+
     pub fn isNull(v: Value) bool {
         return v == .null;
     }
@@ -138,6 +155,14 @@ pub const Value = union(enum) {
         var aw: std.Io.Writer.Allocating = .init(arena);
         v.writeString(&aw.writer) catch return error.OutOfMemory;
         return aw.written();
+    }
+
+    /// A fresh array or object slice of `n` items. Zero-length allocations share one
+    /// address in Zig, but two empty arrays are distinct objects in JavaScript (`[] == []`
+    /// is false), so composite values always get their own allocation.
+    pub fn allocItems(comptime T: type, arena: Allocator, n: usize) Allocator.Error![]T {
+        const buf = try arena.alloc(T, @max(n, 1));
+        return buf[0..n];
     }
 
     /// Identity, as JavaScript `Object.is`: primitives by value, others by reference.
