@@ -195,6 +195,8 @@ pub const Runtime = struct {
     tree_key: ?[3]u64 = null,
     tree_cache: ?*Element = null,
     runtime_errors: std.ArrayList(errors.Error) = .empty,
+    /// The JSON of the error list last reported to the host.
+    reported_errors: std.ArrayList(u8) = .empty,
 
     const PendingEntry = struct { mem: Owned, what: Pending };
 
@@ -229,6 +231,7 @@ pub const Runtime = struct {
         rt.pending.deinit(rt.gpa);
         rt.stream.deinit();
         rt.raw.deinit(rt.gpa);
+        rt.reported_errors.deinit(rt.gpa);
         rt.store.deinit();
         rt.keys.deinit();
         rt.tree_arena.deinit();
@@ -335,6 +338,25 @@ pub const Runtime = struct {
             for (rt.mutations.values()) |m| if (m.err) |e| try out.append(arena, e);
         }
         return out.items;
+    }
+
+    /// The error list to report, when it changed since the last report (section 8.3):
+    /// errors clear when a stream starts, an unchanged list is never reported again, and
+    /// recovery reports an empty list. Returns null when there is nothing new. Allocated
+    /// in `arena`.
+    pub fn pollErrors(rt: *Runtime, arena: Allocator) Allocator.Error!?[]const errors.Error {
+        const list = try rt.errorList(arena);
+        var aw: std.Io.Writer.Allocating = .init(arena);
+        errors.writeJsonList(list, &aw.writer) catch return error.OutOfMemory;
+        if (std.mem.eql(u8, aw.written(), rt.reported_errors.items)) return null;
+        // Nothing was reported yet and there are no errors: an empty first list is no news.
+        if (rt.reported_errors.items.len == 0 and list.len == 0) {
+            try rt.reported_errors.appendSlice(rt.gpa, "[]");
+            return null;
+        }
+        rt.reported_errors.clearRetainingCapacity();
+        try rt.reported_errors.appendSlice(rt.gpa, aw.written());
+        return list;
     }
 
     // ─── Fields and bindings ────────────────────────────────────────────────
@@ -1082,6 +1104,25 @@ test "a failed mutation stops the plan and reports tool-not-found" {
     const list = try rt.errorList(arena.allocator());
     try testing.expectEqual(errors.Code.tool_not_found, list[0].code);
     try testing.expectEqualStrings("Available tools: list", list[0].hint.?);
+}
+
+test "errors are reported once per change, and recovery reports an empty list" {
+    var lib = try Library.fromSpecJson(testing.allocator, test_spec);
+    defer lib.deinit();
+    var rt: Runtime = .init(testing.allocator, &lib, .{});
+    defer rt.deinit();
+    var arena: std.heap.ArenaAllocator = .init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try rt.update("root = Stack([Nope()])", true);
+    try testing.expect(try rt.pollErrors(a) == null); // held back while streaming
+    try rt.finish();
+    try testing.expectEqual(@as(usize, 1), (try rt.pollErrors(a)).?.len);
+    try testing.expect(try rt.pollErrors(a) == null); // unchanged
+    try rt.update("root = Stack([])", true); // a new stream clears them
+    try testing.expectEqual(@as(usize, 0), (try rt.pollErrors(a)).?.len);
+    try rt.finish();
+    try testing.expect(try rt.pollErrors(a) == null);
 }
 
 test "streaming: defaults update until the user types, bindings write the store" {
