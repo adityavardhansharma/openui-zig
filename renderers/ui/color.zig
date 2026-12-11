@@ -98,11 +98,11 @@ pub const Theme = struct {
     /// The accent of a semantic name (`success`, `danger`, ...), if it is one.
     pub fn token(t: *const Theme, name: []const u8) ?Rgb {
         const map = .{
-            .{ "primary", "primary" }, .{ "accent", "primary" },  .{ "ink", "ink" },          .{ "text", "ink" },
-            .{ "secondary", "secondary" }, .{ "muted", "muted" }, .{ "neutral", "secondary" }, .{ "success", "success" },
-            .{ "green", "success" },     .{ "warning", "warning" }, .{ "yellow", "warning" },    .{ "danger", "danger" },
-            .{ "red", "danger" },        .{ "error", "danger" },  .{ "info", "info" },         .{ "blue", "info" },
-            .{ "purple", "purple" },     .{ "pink", "pink" },     .{ "border", "border" },     .{ "surface", "surface" },
+            .{ "primary", "primary" },     .{ "accent", "primary" },  .{ "ink", "ink" },           .{ "text", "ink" },
+            .{ "secondary", "secondary" }, .{ "muted", "muted" },     .{ "neutral", "secondary" }, .{ "success", "success" },
+            .{ "green", "success" },       .{ "warning", "warning" }, .{ "yellow", "warning" },    .{ "danger", "danger" },
+            .{ "red", "danger" },          .{ "error", "danger" },    .{ "info", "info" },         .{ "blue", "info" },
+            .{ "purple", "purple" },       .{ "pink", "pink" },       .{ "border", "border" },     .{ "surface", "surface" },
         };
         inline for (map) |entry| {
             if (std.ascii.eqlIgnoreCase(name, entry[0])) return @field(t, entry[1]);
@@ -119,17 +119,17 @@ pub const Theme = struct {
 };
 
 const css_names = .{
-    .{ "black", 0x000000 },  .{ "white", 0xffffff },  .{ "gray", 0x808080 },    .{ "grey", 0x808080 },
-    .{ "silver", 0xc0c0c0 }, .{ "orange", 0xffa500 }, .{ "gold", 0xffd700 },    .{ "teal", 0x008080 },
-    .{ "cyan", 0x00ffff },   .{ "magenta", 0xff00ff }, .{ "lime", 0x00ff00 },   .{ "navy", 0x000080 },
-    .{ "maroon", 0x800000 }, .{ "olive", 0x808000 },  .{ "indigo", 0x4b0082 },  .{ "violet", 0xee82ee },
-    .{ "brown", 0xa52a2a },  .{ "coral", 0xff7f50 },  .{ "salmon", 0xfa8072 },  .{ "tomato", 0xff6347 },
-    .{ "crimson", 0xdc143c }, .{ "skyblue", 0x87ceeb }, .{ "turquoise", 0x40e0d0 }, .{ "lavender", 0xe6e6fa },
-    .{ "beige", 0xf5f5dc },  .{ "tan", 0xd2b48c },    .{ "khaki", 0xf0e68c },   .{ "plum", 0xdda0dd },
-    .{ "orchid", 0xda70d6 }, .{ "aqua", 0x00ffff },   .{ "fuchsia", 0xff00ff }, .{ "slategray", 0x708090 },
-    .{ "steelblue", 0x4682b4 }, .{ "royalblue", 0x4169e1 }, .{ "seagreen", 0x2e8b57 }, .{ "forestgreen", 0x228b22 },
-    .{ "chocolate", 0xd2691e }, .{ "sienna", 0xa0522d }, .{ "darkgreen", 0x006400 }, .{ "darkblue", 0x00008b },
-    .{ "darkred", 0x8b0000 }, .{ "lightgray", 0xd3d3d3 }, .{ "darkgray", 0xa9a9a9 }, .{ "hotpink", 0xff69b4 },
+    .{ "black", 0x000000 },       .{ "white", 0xffffff },      .{ "gray", 0x808080 },      .{ "grey", 0x808080 },
+    .{ "silver", 0xc0c0c0 },      .{ "orange", 0xffa500 },     .{ "gold", 0xffd700 },      .{ "teal", 0x008080 },
+    .{ "cyan", 0x00ffff },        .{ "magenta", 0xff00ff },    .{ "lime", 0x00ff00 },      .{ "navy", 0x000080 },
+    .{ "maroon", 0x800000 },      .{ "olive", 0x808000 },      .{ "indigo", 0x4b0082 },    .{ "violet", 0xee82ee },
+    .{ "brown", 0xa52a2a },       .{ "coral", 0xff7f50 },      .{ "salmon", 0xfa8072 },    .{ "tomato", 0xff6347 },
+    .{ "crimson", 0xdc143c },     .{ "skyblue", 0x87ceeb },    .{ "turquoise", 0x40e0d0 }, .{ "lavender", 0xe6e6fa },
+    .{ "beige", 0xf5f5dc },       .{ "tan", 0xd2b48c },        .{ "khaki", 0xf0e68c },     .{ "plum", 0xdda0dd },
+    .{ "orchid", 0xda70d6 },      .{ "aqua", 0x00ffff },       .{ "fuchsia", 0xff00ff },   .{ "slategray", 0x708090 },
+    .{ "steelblue", 0x4682b4 },   .{ "royalblue", 0x4169e1 },  .{ "seagreen", 0x2e8b57 },  .{ "forestgreen", 0x228b22 },
+    .{ "chocolate", 0xd2691e },   .{ "sienna", 0xa0522d },     .{ "darkgreen", 0x006400 }, .{ "darkblue", 0x00008b },
+    .{ "darkred", 0x8b0000 },     .{ "lightgray", 0xd3d3d3 },  .{ "darkgray", 0xa9a9a9 },  .{ "hotpink", 0xff69b4 },
     .{ "deepskyblue", 0x00bfff }, .{ "dodgerblue", 0x1e90ff }, .{ "goldenrod", 0xdaa520 }, .{ "mintcream", 0xf5fffa },
 };
 

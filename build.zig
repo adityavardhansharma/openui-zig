@@ -64,4 +64,18 @@ pub fn build(b: *std.Build) void {
         }),
     });
     b.installArtifact(check_tool);
+
+    // The core API in one program (the README's snippets).
+    const core_example = b.addExecutable(.{
+        .name = "example-core",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/core.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "openui", .module = openui }},
+        }),
+    });
+    b.installArtifact(core_example);
+    const run_core = b.step("run-core", "Run the core API example");
+    run_core.dependOn(&b.addRunArtifact(core_example).step);
 }

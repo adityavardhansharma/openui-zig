@@ -21,6 +21,8 @@ jobs:
         run: zig build test --summary all
       - name: OpenUI 1.0 conformance
         run: zig build conformance
+      - name: Core API example
+        run: zig build run-core
 
   format:
     runs-on: ubuntu-latest
@@ -29,4 +31,4 @@ jobs:
       - uses: mlugg/setup-zig@v2
         with:
           version: 0.17.1
-      - run: zig fmt --check src tools build.zig
+      - run: zig fmt --check src tools renderers examples build.zig
