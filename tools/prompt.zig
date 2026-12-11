@@ -11,7 +11,8 @@ const openui = @import("openui");
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
-    var args = init.minimal.args.iterate();
+    var args = try init.minimal.args.iterateAllocator(gpa);
+    defer args.deinit();
     _ = args.next();
     var path: ?[]const u8 = null;
     var options: openui.prompt.Options = .{};

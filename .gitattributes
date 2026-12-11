@@ -1,0 +1,5 @@
+# Conformance fixtures and programs are compared byte for byte: never convert line endings.
+spec/** -text
+*.oui -text
+*.json -text
+* text=auto eol=lf

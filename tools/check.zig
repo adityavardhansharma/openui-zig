@@ -13,7 +13,8 @@ const Value = openui.value.Value;
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
-    var args = init.minimal.args.iterate();
+    var args = try init.minimal.args.iterateAllocator(gpa);
+    defer args.deinit();
     _ = args.next();
     const lib_path = args.next() orelse return usage();
     const program_path = args.next() orelse return usage();
