@@ -752,6 +752,28 @@ fn evaluateProp(ctx: *const Context, v: Value, bindable: bool, errs: ?*std.Array
     }
 }
 
+/// The page a renderer draws: the evaluated entry. `root` is the materialized entry;
+/// `root_expression` an entry that picks its component at run time (`$dark ? A : B`).
+/// An expression that gives no component reports a runtime `no-root` and renders nothing.
+pub fn evaluateRoot(
+    ctx: *const Context,
+    root: ?*Element,
+    root_expression: ?*const Node,
+    errs: ?*std.ArrayList(errors.Error),
+) Allocator.Error!?*Element {
+    if (root) |r| return try evaluateElement(ctx, r, errs);
+    const node = root_expression orelse return null;
+    const v = try evaluate(ctx, node);
+    if (v == .element) return try evaluateElement(ctx, v.element, errs);
+    if (errs) |list| try list.append(ctx.arena, .{
+        .source = .runtime,
+        .code = .no_root,
+        .statement_id = "root",
+        .message = "root does not evaluate to a component",
+    });
+    return null;
+}
+
 // ─── Tests ──────────────────────────────────────────────────────────────────
 
 const testing = std.testing;
