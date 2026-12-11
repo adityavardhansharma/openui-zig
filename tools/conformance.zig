@@ -70,12 +70,14 @@ const EndScope = struct {
     }
 };
 
-const Rendered = struct {
+pub const Rendered = struct {
     summary: json.Value,
+    /// The summary as written, before parsing.
+    text: []const u8,
     tree: ?*openui.value.Element,
 };
 
-fn render(a: Allocator, lib: *const Library, result: *const openui.parser.ParseResult) !Rendered {
+pub fn render(a: Allocator, lib: *const Library, result: *const openui.parser.ParseResult) !Rendered {
     var ctx: openui.eval.Context = .{ .arena = a, .lib = lib };
     var scope: EndScope = .{ .result = result, .ctx = &ctx };
     ctx.scope = .{ .ptr = @ptrCast(&scope), .get_state = EndScope.getState, .resolve_ref = EndScope.resolveRef };
@@ -83,7 +85,7 @@ fn render(a: Allocator, lib: *const Library, result: *const openui.parser.ParseR
     const tree = try openui.eval.evaluateRoot(&ctx, result.root, result.root_expression, &runtime_errors);
     var aw: Io.Writer.Allocating = .init(a);
     try openui.summary.writeProgram(&aw.writer, &ctx, result, tree, runtime_errors.items);
-    return .{ .summary = try json.parseFromSliceLeaky(json.Value, a, aw.written(), .{}), .tree = tree };
+    return .{ .summary = try json.parseFromSliceLeaky(json.Value, a, aw.written(), .{}), .text = aw.written(), .tree = tree };
 }
 
 // ─── Comparison ─────────────────────────────────────────────────────────────

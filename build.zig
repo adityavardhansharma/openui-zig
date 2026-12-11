@@ -78,4 +78,16 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(core_example);
     const run_core = b.step("run-core", "Run the core API example");
     run_core.dependOn(&b.addRunArtifact(core_example).step);
+
+    // Differential testing against the reference implementation (see tools/diff.zig).
+    const diff_tool = b.addExecutable(.{
+        .name = "openui-diff",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/diff.zig"),
+            .target = target,
+            .optimize = .ReleaseSafe,
+            .imports = &.{.{ .name = "openui", .module = openui }},
+        }),
+    });
+    b.installArtifact(diff_tool);
 }
