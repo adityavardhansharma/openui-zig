@@ -19,9 +19,30 @@ pub fn build(b: *std.Build) void {
         .imports = &.{.{ .name = "openui", .module = openui }},
     });
 
+    // The terminal surface: pure Zig, no C.
+    const openui_tui = b.addModule("openui-tui", .{
+        .root_source_file = b.path("renderers/tui/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "openui", .module = openui },
+            .{ .name = "openui-ui", .module = openui_ui },
+        },
+    });
+
+    // The Intelligent UI library (embedded LibrarySpec and its functions).
+    const intelligent_ui = b.addModule("intelligent-ui", .{
+        .root_source_file = b.path("libraries/intelligent-ui/root.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "openui", .module = openui }},
+    });
+
     const test_step = b.step("test", "Run the unit tests");
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = openui })).step);
     test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = openui_ui })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = openui_tui })).step);
+    test_step.dependOn(&b.addRunArtifact(b.addTest(.{ .root_module = intelligent_ui })).step);
 
     // The OpenUI 1.0 conformance suite.
     const conformance = b.addExecutable(.{
@@ -90,4 +111,40 @@ pub fn build(b: *std.Build) void {
         }),
     });
     b.installArtifact(diff_tool);
+
+    // The terminal demo: streams a program into the full-screen viewer.
+    const tui_demo = b.addExecutable(.{
+        .name = "openui-tui",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("examples/tui.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "openui", .module = openui },
+                .{ .name = "openui-tui", .module = openui_tui },
+                .{ .name = "intelligent-ui", .module = intelligent_ui },
+            },
+        }),
+    });
+    b.installArtifact(tui_demo);
+    const run_tui = b.addRunArtifact(tui_demo);
+    run_tui.setCwd(b.path("."));
+    const tui_args = b.option([]const u8, "program", "The .oui program for run-tui") orelse "examples/programs/weather.oui";
+    run_tui.addArg(tui_args);
+    b.step("run-tui", "Stream a program into the terminal viewer (-Dprogram=<file.oui>)").dependOn(&run_tui.step);
+
+    // Renders a program in the terminal renderer and prints the screen.
+    const snapshot = b.addExecutable(.{
+        .name = "openui-snapshot",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/snapshot.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "openui-tui", .module = openui_tui },
+                .{ .name = "intelligent-ui", .module = intelligent_ui },
+            },
+        }),
+    });
+    b.installArtifact(snapshot);
 }
