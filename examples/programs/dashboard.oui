@@ -1,0 +1,14 @@
+root = Col([header, kpis, Grid([revenueCard, channelCard], 2), productsCard, actions])
+header = Row([Col([Title("Q3 revenue", "xl"), Caption("July to September · all regions")], 4), Spacer(), Badge("+18% QoQ", "success", "trending-up")])
+kpis = Grid([revenue, orders, aov, churn], 4)
+revenue = Card([Caption("Revenue"), Title("$1.28M", "2xl"), Badge("+18%", "success")], "soft")
+orders = Card([Caption("Orders"), Title("9,412", "2xl"), Badge("+11%", "success")], "soft")
+aov = Card([Caption("Avg. order"), Title("$136", "2xl"), Badge("+6%", "info")], "soft")
+churn = Card([Caption("Churn"), Title("2.1%", "2xl"), Badge("-0.4 pt", "success")], "soft")
+revenueCard = Card([Title("Monthly revenue by channel", "md"), Chart("bar", months, "month", ["online", "retail", "partners"], null, true)])
+months = [{month: "Jul", online: 210, retail: 140, partners: 60}, {month: "Aug", online: 245, retail: 150, partners: 72}, {month: "Sep", online: 290, retail: 165, partners: 88}]
+channelCard = Card([Title("Share by region", "md"), Chart("donut", regions, "region", ["share"], "percent")])
+regions = [{region: "Americas", share: 46}, {region: "Europe", share: 31}, {region: "Asia-Pacific", share: 17}, {region: "Other", share: 6}]
+productsCard = Card([Title("Top products", "md"), Table(["Product", "Units", "Revenue", "Trend"], rows)])
+rows = [["Aurora headphones", 2140, "$298k", Badge("rising", "success")], ["Nimbus speaker", 1720, "$241k", Badge("steady", "info")], ["Lumen lamp", 1388, "$97k", Badge("rising", "success")], ["Drift keyboard", 960, "$124k", Badge("falling", "danger")]]
+actions = Row([Button("Forecast Q4", @ToAssistant("Forecast Q4 revenue by channel"), "solid", "primary", null, "sparkles"), Button("Export", @ToAssistant("Export this dashboard as CSV"), "outline", null, null, "download")])

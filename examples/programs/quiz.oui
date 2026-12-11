@@ -1,0 +1,8 @@
+$answer = ""
+root = Col([header, Carousel([card1, card2, card3, card4], 300), questionCard])
+header = Col([Title("Zig in four cards", "xl"), Text("Tap a card to flip it, then take the question.", "md", "secondary")], 6)
+card1 = Flashcard([Title("comptime", "lg")], [Text("Code that runs at compile time: generics, reflection, and constant folding in plain Zig.")], "a keyword")
+card2 = Flashcard([Title("defer", "lg")], [Text("Runs a statement when the scope exits, in reverse order. Cleanup stays next to setup.")], "cleanup")
+card3 = Flashcard([Title("error unions", "lg")], [Text("`!T` is a value or an error. `try` passes errors up; `catch` handles them.")], "no exceptions")
+card4 = Flashcard([Title("allocators", "lg")], [Text("Every allocation names its allocator: arenas, pools, and leak-checking test allocators.")], "memory")
+questionCard = Card([Title("Which keyword runs code when a scope ends?", "md"), RadioGroup($answer, ["comptime", "defer", "try", "inline"], null, "pills"), Text($answer == "" ? "Pick one." : $answer == "defer" ? "**Correct!** defer runs at scope exit." : "Not quite, try again.", "md", $answer == "defer" ? "success" : "secondary"), Celebration($answer == "defer")])

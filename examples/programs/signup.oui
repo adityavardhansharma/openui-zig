@@ -1,0 +1,22 @@
+$name = ""
+$email = ""
+$plan = "pro"
+$billing = "yearly"
+$seats = 5
+$size = "small"
+$terms = false
+$sent = false
+root = Col([header, Grid([formCard, summaryCard], 2), Celebration($sent)])
+header = Col([Title("Start your team trial", "xl"), Text("Pick a plan, add your team, and you are in.", "md", "secondary")], 6)
+formCard = Card([Form([nameField, emailField, planField, billingField, seatsField, sizeField, termsField, submit])])
+nameField = Input($name, "Full name", "text", "Ada Lovelace", {required: true, minLength: 2})
+emailField = Input($email, "Work email", "text", "ada@company.com", {required: true, email: true})
+planField = Select($plan, [{value: "starter", label: "Starter · $9"}, {value: "pro", label: "Pro · $19"}, {value: "team", label: "Team · $29"}], "Plan")
+billingField = SegmentedControl($billing, [{value: "monthly", label: "Monthly"}, {value: "yearly", label: "Yearly −20%"}], true)
+seatsField = Slider($seats, 1, 50, 1, "Seats", " seats")
+sizeField = RadioGroup($size, [{value: "small", label: "Small team", description: "Up to 10 people"}, {value: "large", label: "Organization", description: "SSO and audit logs"}], "Company size", "cards")
+termsField = Checkbox($terms, "I agree to the terms", false, {required: true})
+submit = Button("Start free trial", Action([@Set($sent, true), @ToAssistant("Start my trial")]), "solid", "primary", "lg", "rocket", false, true)
+price = $plan == "starter" ? 9 : $plan == "pro" ? 19 : 29
+monthly = $billing == "yearly" ? price * 0.8 : price
+summaryCard = Card([Title("Summary", "md"), Row([Caption("Plan"), Spacer(), Text($plan, "md", null, "semibold")]), Row([Caption("Seats"), Spacer(), Text($seats + "", "md", null, "semibold")]), Divider(), Caption("Monthly total"), Title("$" + @Round($seats * monthly, 2), "2xl", "primary"), Text($billing == "yearly" ? "Billed yearly, you save 20%" : "Switch to yearly to save 20%", "sm", "success")], "soft")

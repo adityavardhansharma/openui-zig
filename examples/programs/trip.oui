@@ -1,0 +1,9 @@
+root = Col([header, Grid([day1, day2, day3], 3), Grid([budgetCard, tipsCard], 2), actions])
+header = Col([Row([Title("3 days in Kyoto", "xl"), Spacer(), Badge("Spring", "pink", "sparkles")]), Text("Temples at dawn, tea in the afternoon, and **Gion** after dark.", "md", "secondary")], 6)
+day1 = Card([Label("Day 1 · East"), List([ListItem("Kiyomizu-dera", "Arrive at 6:00 for empty terraces", "06:00"), ListItem("Sannenzaka lanes", "Matcha soft serve stop", "09:30"), ListItem("Gion at dusk", "Hanamikoji Street", "18:00")], "none", true)])
+day2 = Card([Label("Day 2 · North"), List([ListItem("Kinkaku-ji", "The golden pavilion", "08:00"), ListItem("Ryoan-ji", "Rock garden, sit for 20 minutes", "10:30"), ListItem("Nishiki Market", "Lunch crawl", "13:00")], "none", true)])
+day3 = Card([Label("Day 3 · West"), List([ListItem("Fushimi Inari", "Hike to the summit", "07:00"), ListItem("Arashiyama", "Bamboo grove and river", "12:00"), ListItem("Kaiseki dinner", "Book two weeks ahead", "19:00")], "none", true)])
+budgetCard = Card([Title("Budget", "md"), Chart("pie", budget, "item", ["yen"], "percent")])
+budget = [{item: "Stay", yen: 54000}, {item: "Food", yen: 30000}, {item: "Transit", yen: 9000}, {item: "Temples", yen: 6000}]
+tipsCard = Card([Title("Good to know", "md"), List(["Get an ICOCA card for buses", "Temples close around 17:00", "Carry cash for small shops"]), Quote("The quieter the hour, the louder the garden.", "Kyoto saying")])
+actions = Row([Button("Book hotels", @ToAssistant("Find ryokans near Gion for these dates"), "solid", "primary", null, "home"), Button("Add a day", @ToAssistant("Add a day trip to Nara"), "soft")])

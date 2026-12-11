@@ -1,0 +1,7 @@
+root = Col([header, Grid([how, diagramCard], 2), codeCard, stepsCard])
+header = Col([Title("Binary search, explained", "xl"), Text("Halve the search space each step: **O(log n)** instead of O(n).", "md", "secondary")], 6)
+how = Card([Markdown("### The idea\nKeep two pointers, `lo` and `hi`.\n\n- Look at the middle element\n- Too small? Search the right half\n- Too big? Search the left half\n\n> A million items need at most **20** steps.")])
+diagramCard = Card([Title("Searching for 42", "md"), Svg([Rect(0, 30, 300, 40, "surface", "border", 1, 1, 6), Rect(150, 30, 75, 40, "primary", null, null, 0.35, 6), Line(150, 20, 150, 80, "primary", 2), Line(225, 20, 225, 80, "success", 2), SvgText("lo", 150, 14, 12, "primary", "middle"), SvgText("hi", 225, 14, 12, "success", "middle"), SvgText("3 · 9 · 15 · 21 · 27 · 33 · 42 · 51", 150, 56, 13, "ink", "middle"), Path("M 40 100 Q 150 130 260 100", null, "pink", 2)], "0 0 300 130", "lo and hi close in on 42")])
+codeCard = Card([Title("In Zig", "md"), Code("fn search(items: []const i32, x: i32) ?usize {\n    var lo: usize = 0;\n    var hi = items.len;\n    while (lo < hi) {\n        const mid = lo + (hi - lo) / 2;\n        if (items[mid] == x) return mid;\n        if (items[mid] < x) lo = mid + 1 else hi = mid;\n    }\n    return null;\n}", "zig")])
+stepsCard = Card([Title("Steps by input size", "md"), Chart("line", sizes, "n", ["steps"])])
+sizes = [{n: "10", steps: 4}, {n: "100", steps: 7}, {n: "1k", steps: 10}, {n: "10k", steps: 14}, {n: "100k", steps: 17}, {n: "1M", steps: 20}]
