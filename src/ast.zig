@@ -146,6 +146,48 @@ pub const Node = union(enum) {
         }
     }
 
+    /// A deep copy in `arena`, for trees that must outlive the parse that made them (an
+    /// action waiting on a mutation while the program streams on).
+    pub fn clone(node: *const Node, arena: std.mem.Allocator) std.mem.Allocator.Error!*const Node {
+        const n = try arena.create(Node);
+        n.* = switch (node.*) {
+            .comp => |c| blk: {
+                const args = try arena.alloc(*const Node, c.args.len);
+                for (c.args, args) |x, *o| o.* = try x.clone(arena);
+                var mapped: ?[]const NamedArg = null;
+                if (c.mapped) |m| {
+                    const out = try arena.alloc(NamedArg, m.len);
+                    for (m, out) |x, *o| o.* = .{ .name = try arena.dupe(u8, x.name), .node = try x.node.clone(arena) };
+                    mapped = out;
+                }
+                break :blk .{ .comp = .{ .name = try arena.dupe(u8, c.name), .args = args, .mapped = mapped, .is_fn = c.is_fn } };
+            },
+            .str => |s| .{ .str = try arena.dupe(u8, s) },
+            .num, .boolean, .null => node.*,
+            .arr => |els| blk: {
+                const out = try arena.alloc(*const Node, els.len);
+                for (els, out) |x, *o| o.* = try x.clone(arena);
+                break :blk .{ .arr = out };
+            },
+            .obj => |entries| blk: {
+                const out = try arena.alloc(Entry, entries.len);
+                for (entries, out) |e, *o| o.* = .{ .key = try arena.dupe(u8, e.key), .value = try e.value.clone(arena) };
+                break :blk .{ .obj = out };
+            },
+            .ref => |r| .{ .ref = try arena.dupe(u8, r) },
+            .ph => |r| .{ .ph = try arena.dupe(u8, r) },
+            .state_ref => |r| .{ .state_ref = try arena.dupe(u8, r) },
+            .runtime_ref => |r| .{ .runtime_ref = .{ .name = try arena.dupe(u8, r.name), .kind = r.kind } },
+            .binary => |b| .{ .binary = .{ .op = b.op, .left = try b.left.clone(arena), .right = try b.right.clone(arena) } },
+            .unary => |u| .{ .unary = .{ .op = u.op, .operand = try u.operand.clone(arena) } },
+            .ternary => |t| .{ .ternary = .{ .cond = try t.cond.clone(arena), .then = try t.then.clone(arena), .@"else" = try t.@"else".clone(arena) } },
+            .member => |m| .{ .member = .{ .obj = try m.obj.clone(arena), .field = try arena.dupe(u8, m.field) } },
+            .index => |ix| .{ .index = .{ .obj = try ix.obj.clone(arena), .index = try ix.index.clone(arena) } },
+            .assign => |a| .{ .assign = .{ .target = try arena.dupe(u8, a.target), .value = try a.value.clone(arena) } },
+        };
+        return n;
+    }
+
     /// True for a literal tree (strings, numbers, booleans, null, and arrays and
     /// objects of them): a value known when parsing.
     pub fn isLiteral(node: *const Node) bool {
