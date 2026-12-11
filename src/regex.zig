@@ -80,7 +80,7 @@ pub fn matches(arena: Allocator, pattern: []const u8, input: []const u8) error{O
 const digit: []const Range = &.{.{ .lo = '0', .hi = '9' }};
 const word: []const Range = &.{ .{ .lo = '0', .hi = '9' }, .{ .lo = 'A', .hi = 'Z' }, .{ .lo = '_', .hi = '_' }, .{ .lo = 'a', .hi = 'z' } };
 const space: []const Range = &.{
-    .{ .lo = 0x09, .hi = 0x0D }, .{ .lo = 0x20, .hi = 0x20 },     .{ .lo = 0xA0, .hi = 0xA0 },
+    .{ .lo = 0x09, .hi = 0x0D },     .{ .lo = 0x20, .hi = 0x20 },     .{ .lo = 0xA0, .hi = 0xA0 },
     .{ .lo = 0x1680, .hi = 0x1680 }, .{ .lo = 0x2000, .hi = 0x200A }, .{ .lo = 0x2028, .hi = 0x2029 },
     .{ .lo = 0x202F, .hi = 0x202F }, .{ .lo = 0x205F, .hi = 0x205F }, .{ .lo = 0x3000, .hi = 0x3000 },
     .{ .lo = 0xFEFF, .hi = 0xFEFF },
