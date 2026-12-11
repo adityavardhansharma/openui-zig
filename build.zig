@@ -32,4 +32,16 @@ pub fn build(b: *std.Build) void {
     run_conformance.addArg(fixtures);
     const conformance_step = b.step("conformance", "Run the OpenUI 1.0 conformance fixtures");
     conformance_step.dependOn(&run_conformance.step);
+
+    // Prints the system prompt for a LibrarySpec.
+    const prompt_tool = b.addExecutable(.{
+        .name = "openui-prompt",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/prompt.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "openui", .module = openui }},
+        }),
+    });
+    b.installArtifact(prompt_tool);
 }
