@@ -36,6 +36,8 @@ pub const Renderer = struct {
     form: ?[]const u8 = null,
     /// Fields of the current form that fail their rules so far this frame.
     invalid_fields: usize = 0,
+    /// Each revealed block's full height, measured on the previous frame, by key.
+    heights: std.StringHashMapUnmanaged(f32) = .empty,
 
     pub fn init(gpa: Allocator, rt: *openui.runtime.Runtime) Renderer {
         return .{ .gpa = gpa, .rt = rt, .motion = .init(gpa), .arena = .init(gpa), .bg = Theme.dark.canvas };
@@ -53,6 +55,9 @@ pub const Renderer = struct {
             while (ki.next()) |k| r.gpa.free(k.*);
             m.deinit(r.gpa);
         }
+        var hi = r.heights.keyIterator();
+        while (hi.next()) |k| r.gpa.free(k.*);
+        r.heights.deinit(r.gpa);
         r.motion.deinit();
         r.arena.deinit();
     }
@@ -232,27 +237,37 @@ pub const Renderer = struct {
     fn reveal(r: *Renderer, child: Value, key: []const u8, index: usize, gap: f32) !void {
         const a = r.arena.allocator();
         const child_key = try std.fmt.allocPrint(a, "{s}/{d}", .{ key, index });
-        var outer = dvui.box(@src(), .{}, .{ .expand = .horizontal, .id_extra = id(child_key) });
-        defer outer.deinit();
-        const oid = outer.data().id;
         // The block's full height, measured last frame (unknown on its first frame).
-        const natural = dvui.dataGet(null, oid, "h", f32);
+        const natural = r.heights.get(child_key);
         const target = if (natural) |h| h + gap else 0;
         const shown: f32 = @floatCast(r.motion.value(try std.fmt.allocPrint(a, "{s}#h", .{child_key}), target, 0));
-        outer.data().options.min_size_content = .{ .h = shown };
-        outer.data().options.max_size_content = .height(shown);
+        var outer = dvui.box(@src(), .{}, .{
+            .expand = .horizontal,
+            .min_size_content = .{ .h = shown },
+            .max_size_content = .height(shown),
+            .id_extra = id(child_key),
+        });
+        defer outer.deinit();
 
-        const content = outer.data().contentRectScale();
-        const prev_clip = dvui.clip(content.r);
+        const prev_clip = dvui.clip(outer.data().contentRectScale().r);
         defer dvui.clipSet(prev_clip);
         const enter: f32 = @floatCast(r.motion.appear(try std.fmt.allocPrint(a, "{s}#in", .{child_key}), 0.45));
         var inner = dvui.box(@src(), .{}, .{
-            .rect = .{ .x = 0, .y = gap + (1 - enter) * 14, .w = outer.data().contentRect().w, .h = (natural orelse 4000) + 4000 },
+            .rect = .{ .x = 0, .y = gap + (1 - enter) * 14, .w = outer.data().contentRect().w, .h = (natural orelse 0) + 4000 },
             .id_extra = id(child_key) +% 1,
         });
+        // A plain box around the block measures it: labels and text layouts placed
+        // directly in a fixed-rect box do not report their size.
+        var measure = dvui.box(@src(), .{}, .{ .expand = .horizontal, .id_extra = id(child_key) +% 2 });
+        const measure_id = measure.data().id;
         try r.value(child, key, index);
-        dvui.dataSet(null, oid, "h", inner.data().min_size.h);
+        measure.deinit();
         inner.deinit();
+        // dvui settles a widget's size in its deinit and keeps it for the next frame.
+        const measured = if (dvui.minSizeGet(measure_id)) |sz| sz.h else 0;
+        const gop = try r.heights.getOrPut(r.gpa, child_key);
+        if (!gop.found_existing) gop.key_ptr.* = try r.gpa.dupe(u8, child_key);
+        gop.value_ptr.* = measured;
     }
 
     fn row(r: *Renderer, e: *Element, key: []const u8) !void {
@@ -265,7 +280,12 @@ pub const Renderer = struct {
                 _ = dvui.spacer(@src(), .{ .expand = .horizontal, .id_extra = id(key) +% i });
                 continue;
             }
-            var cell = dvui.box(@src(), .{}, .{ .margin = .{ .w = gap }, .gravity_y = 0.5, .id_extra = id(key) +% i });
+            // Compact items keep their natural width; blocks (a Col, a Card, text) share
+            // the rest of the row instead of collapsing to nothing.
+            const compact = child != .element or for ([_][]const u8{ "Badge", "Button", "IconButton", "Icon", "Link", "Caption", "Label", "Title" }) |t| {
+                if (std.mem.eql(u8, child.element.type_name, t)) break true;
+            } else false;
+            var cell = dvui.box(@src(), .{}, .{ .margin = .{ .w = gap }, .gravity_y = 0.5, .expand = if (compact) null else .horizontal, .id_extra = id(key) +% i });
             defer cell.deinit();
             try r.value(child, key, i);
         }
@@ -352,15 +372,23 @@ pub const Renderer = struct {
             .sm => 14,
             .md => 18,
             .lg => 22,
-            .xl => 28,
-            .@"2xl" => 40,
-            .@"3xl" => 54,
+            .xl => 26,
+            .@"2xl" => 30,
+            .@"3xl" => 40,
         };
         const fg = r.colorProp(e, "color", if (size == 14) r.theme.secondary else r.theme.ink);
         var text = props.stringOr(e, "text", "");
         // Big numbers count up to their value.
-        if (size >= 28) text = try r.countUp(text, key);
-        dvui.labelNoFmt(@src(), text, .{}, .{ .font = r.font(size, true), .color_text = r.color(fg), .padding = .{}, .id_extra = id(key) });
+        if (size >= 30) text = try r.countUp(text, key);
+        if (size >= 30) {
+            // A big number stays on one line.
+            dvui.labelNoFmt(@src(), text, .{}, .{ .font = r.font(size, true), .color_text = r.color(fg), .padding = .{}, .id_extra = id(key) });
+            return;
+        }
+        // A heading wraps instead of forcing its full width onto the layout.
+        var tl = dvui.textLayout(@src(), .{}, .{ .expand = .horizontal, .background = false, .padding = .{}, .id_extra = id(key) });
+        tl.addText(text, .{ .font = r.font(size, true), .color_text = r.color(fg) });
+        tl.deinit();
     }
 
     /// `$12.4k` shown partway to its value: the first number in a text eases up from 0,
@@ -435,7 +463,8 @@ pub const Renderer = struct {
             .id_extra = id(key),
         });
         defer box.deinit();
-        const shown = if (icon) |i| std.fmt.allocPrint(r.arena.allocator(), "{s} {s}", .{ ui.icons.glyph(i), text }) catch text else text;
+        _ = icon; // the bundled font has no symbol glyphs; the label carries the meaning
+        const shown = text;
         dvui.labelNoFmt(@src(), shown, .{}, .{ .font = r.font(12.5, true), .color_text = r.color(c), .padding = .{}, .id_extra = id(key) });
     }
 
@@ -521,8 +550,8 @@ pub const Renderer = struct {
         const c = r.accent(props.stringOr(e, "color", "primary"));
         const solid = std.mem.eql(u8, variant, "solid");
         const disabled = props.boolean(e, "disabled") or r.rt.streaming;
-        const glyph: ?[]const u8 = if (props.string(e, "icon")) |i| ui.icons.glyph(i) else null;
-        const label = if (icon_only) glyph orelse "•" else if (glyph) |g| try std.fmt.allocPrint(r.arena.allocator(), "{s}  {s}", .{ g, props.stringOr(e, "label", "") }) else props.stringOr(e, "label", "");
+        // The bundled font has no symbol glyphs: icon buttons show their label.
+        const label = if (icon_only) props.stringOr(e, "label", props.stringOr(e, "icon", "•")) else props.stringOr(e, "label", "");
         const fill = if (solid) c else if (std.mem.eql(u8, variant, "soft")) Rgb.mix(r.bg, c, 0.18) else r.bg;
         const clicked = dvui.button(@src(), label, .{}, .{
             .color_fill = r.color(if (disabled) r.theme.surface_soft else fill),
@@ -931,7 +960,8 @@ pub const Renderer = struct {
         const a = r.arena.allocator();
         const lifo = dvui.currentWindow().lifo();
         const s = rs.s;
-        const radius = @min(rs.r.h / 2 - 8 * s, 110 * s);
+        // Leave the right half for the legend.
+        const radius = @min(@min(rs.r.h / 2 - 8 * s, 110 * s), rs.r.w * 0.24);
         const center: dvui.Point.Physical = .{ .x = rs.r.x + radius + 12 * s, .y = rs.r.y + rs.r.h / 2 };
         const slices = c.slices();
         var total: f64 = 0;

@@ -129,8 +129,8 @@ pub fn build(b: *std.Build) void {
     b.installArtifact(tui_demo);
     const run_tui = b.addRunArtifact(tui_demo);
     run_tui.setCwd(b.path("."));
-    const tui_args = b.option([]const u8, "program", "The .oui program for run-tui") orelse "examples/programs/weather.oui";
-    run_tui.addArg(tui_args);
+    const program = b.option([]const u8, "program", "A .oui program for run-tui and run-desktop (default: the showcase)");
+    run_tui.addArg(program orelse "examples/programs/weather.oui");
     b.step("run-tui", "Stream a program into the terminal viewer (-Dprogram=<file.oui>)").dependOn(&run_tui.step);
 
     // Renders a program in the terminal renderer and prints the screen.
@@ -176,6 +176,7 @@ pub fn build(b: *std.Build) void {
                 .imports = &.{
                     .{ .name = "openui", .module = openui },
                     .{ .name = "openui-dvui", .module = openui_dvui },
+                    .{ .name = "openui-ui", .module = openui_ui },
                     .{ .name = "intelligent-ui", .module = intelligent_ui },
                     .{ .name = "dvui", .module = dvui_dep.module("dvui_wio") },
                     .{ .name = "wio-backend", .module = dvui_dep.module("wio") },
@@ -186,7 +187,7 @@ pub fn build(b: *std.Build) void {
         b.step("desktop", "Build the desktop app (openui-desktop)").dependOn(&install_desktop.step);
         const run_desktop = b.addRunArtifact(desktop);
         run_desktop.setCwd(b.path("."));
-        run_desktop.addArg(tui_args);
+        run_desktop.addArg(program orelse "showcase");
         b.step("run-desktop", "Stream a program into the desktop window (-Dprogram=<file.oui>)").dependOn(&run_desktop.step);
     }
 }
