@@ -21,6 +21,7 @@ pub const summary = @import("summary.zig");
 pub const store = @import("store.zig");
 pub const runtime = @import("runtime.zig");
 pub const message = @import("message.zig");
+pub const prompt = @import("prompt.zig");
 pub const lexer = @import("lexer.zig");
 pub const ast = @import("ast.zig");
 pub const expr = @import("expr.zig");
