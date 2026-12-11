@@ -12,6 +12,7 @@ pub const schema = @import("schema.zig");
 pub const collate = @import("collate.zig");
 pub const materialize = @import("materialize.zig");
 pub const eval = @import("eval.zig");
+pub const parser = @import("parser.zig");
 pub const lexer = @import("lexer.zig");
 pub const ast = @import("ast.zig");
 pub const expr = @import("expr.zig");
