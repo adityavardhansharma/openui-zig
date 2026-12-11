@@ -44,4 +44,16 @@ pub fn build(b: *std.Build) void {
         }),
     });
     b.installArtifact(prompt_tool);
+
+    // Parses a program against a library and prints the tree and errors.
+    const check_tool = b.addExecutable(.{
+        .name = "openui-check",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("tools/check.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{.{ .name = "openui", .module = openui }},
+        }),
+    });
+    b.installArtifact(check_tool);
 }

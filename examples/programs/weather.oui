@@ -1,0 +1,9 @@
+root = Col([header, kpis, chart, actions])
+header = Row([Title("Lisbon this week", "xl"), Spacer(), Badge("Live", "success", "radio")])
+kpis = Grid([today, high, rain], 3)
+today = Card([Caption("Now"), Title("22°", "2xl"), Text("Sunny, light breeze", "sm")], "soft")
+high = Card([Caption("Week high"), Title(@Max(days.temp) + "°", "2xl"), Text("Saturday", "sm")], "soft")
+rain = Card([Caption("Rain"), Title("12%", "2xl"), Text("Mostly dry", "sm")], "soft")
+chart = Card([Title("Temperature", "md"), Chart("area", days, "day", ["temp", "feels"])])
+days = [{day: "Mon", temp: 21, feels: 20}, {day: "Tue", temp: 23, feels: 22}, {day: "Wed", temp: 19, feels: 17}, {day: "Thu", temp: 24, feels: 25}, {day: "Fri", temp: 26, feels: 27}, {day: "Sat", temp: 28, feels: 29}, {day: "Sun", temp: 25, feels: 24}]
+actions = Row([Button("Plan a beach day", @ToAssistant("Plan a beach day for Saturday")), Button("Hourly", @ToAssistant("Show hourly forecast"), "outline")])
