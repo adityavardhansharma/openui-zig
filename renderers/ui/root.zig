@@ -10,6 +10,10 @@
 
 pub const props = @import("props.zig");
 pub const color = @import("color.zig");
+pub const anim = @import("anim.zig");
+pub const chart = @import("chart.zig");
+pub const markdown = @import("markdown.zig");
+pub const icons = @import("icons.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());
